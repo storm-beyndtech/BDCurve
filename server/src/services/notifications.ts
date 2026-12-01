@@ -1,4 +1,5 @@
 import { User } from "../models/User.js";
+import { Transaction } from "../models/Transaction.js";
 import { adminNotifyEmails, queueMail } from "./mailer.js";
 import { appUrl, layout } from "./emailTemplates.js";
 
@@ -62,7 +63,11 @@ export function notifyTransaction(tx: Tx, event: TxEvent, reason?: string) {
           intro: `Hi${first ? ` ${first}` : ""}, ${NEXT[tx.type]?.[event] || "your transaction was updated."}`,
           rows: rowsFor(tx, event, reason),
           cta: { label: "View in your dashboard", url: appUrl(page) },
-        }));
+        }), undefined, (ok, info) => {
+          // Record delivery on the transaction so the UI can show "email could not be sent; status is still recorded".
+          if (!tx._id) return;
+          void Transaction.updateOne({ _id: tx._id }, { $set: { "metadata.email": { event, status: ok ? "sent" : "failed", provider: info.provider || null, at: new Date() } } }).catch(() => undefined);
+        });
       }
       if (event === "submitted" && (tx.type === "deposit" || tx.type === "withdrawal")) {
         const admins = adminNotifyEmails();

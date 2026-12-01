@@ -20,6 +20,7 @@ const emailLogSchema = new Schema({
   recipients: [String],
   subject: String,
   status: { type: String, default: "sent" },
+  provider: String,
   error: String,
   sentBy: { type: Schema.Types.ObjectId, ref: "User" },
 }, { timestamps: true });

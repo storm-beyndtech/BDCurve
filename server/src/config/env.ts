@@ -21,6 +21,10 @@ const schema = z.object({
   SMTP_FROM: z.string().default("Bounding Curve <support@boundingcurve.com>"),
   // Preferred provider: Resend over HTTPS (no SMTP ports needed). Falls back to SMTP if unset.
   RESEND_API_KEY: z.string().optional(),
+  // Fallback provider: Gmail SMTP with an App Password (Google Account > Security > App passwords).
+  GMAIL_USER: z.string().optional(),
+  GMAIL_APP_PASSWORD: z.string().optional(),
+  GMAIL_FROM: z.string().optional(),
   MAIL_FROM: z.string().optional(),
   ADMIN_EMAILS: z.string().optional(),
   ADMIN_NOTIFY_EMAILS: z.string().optional(),
