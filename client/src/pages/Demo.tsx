@@ -59,8 +59,7 @@ export default function DemoPage() {
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground">
-                  Professional charting, real-time quotes, and AI-powered insights.
-                  Trade smarter with our Alpha AI technology.
+                  Professional charting and real-time quotes.
                 </p>
               </CardContent>
             </Card>

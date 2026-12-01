@@ -18,7 +18,6 @@ import {
 	Target,
 	Globe2,
 	Sparkles,
-	LineChart,
 } from "lucide-react";
 import { MarketPanel, demoSeries } from "@/components/marketing/visuals";
 import { Landmark, Coins as CoinsIcon, ShieldCheck as ShieldCheckIcon } from "lucide-react";
@@ -60,7 +59,7 @@ const values = [
 		icon: Zap,
 		title: "Innovation Matters",
 		description:
-			"From AI-powered insights to options rebates, we're constantly innovating to give you an edge. Advanced tools shouldn't be complicated—we make them accessible.",
+			"From advanced tools to options rebates, we're constantly innovating to give you an edge. Advanced tools shouldn't be complicated—we make them accessible.",
 	},
 	{
 		icon: TrendingUp,
@@ -76,12 +75,6 @@ const pillars = [
 		title: "Multi-asset platform",
 		description:
 			"Stocks, ETFs, options, crypto, and commodities—all in one place with unified research and analytics.",
-	},
-	{
-		icon: LineChart,
-		title: "AI-powered insights",
-		description:
-			"Alpha AI delivers real-time market analysis, stock insights, and earnings recaps so you can invest smarter.",
 	},
 	{
 		icon: Sparkles,
@@ -100,7 +93,7 @@ export default function AboutPage() {
 				badgeIcon={Globe2}
 				headline="Investing for those who"
 				headlineHighlight="take it seriously"
-				subheadline="Bounding Curve combines cutting-edge technology with regulatory compliance to deliver commission-free trading, AI-powered insights, and professional-grade tools to millions of investors worldwide."
+				subheadline="Bounding Curve combines cutting-edge technology with regulatory compliance to deliver commission-free trading and professional-grade tools to millions of investors worldwide."
 				primaryCTA={{
 					label: "Start investing",
 					href: "/signup",
@@ -200,8 +193,8 @@ export default function AboutPage() {
 								Ready to start investing?
 							</h2>
 							<p className="text-lg text-muted-foreground">
-								Join millions of investors using Bounding Curve for commission-free trading,
-								AI-powered insights, and professional-grade tools.
+								Join millions of investors using Bounding Curve for commission-free trading
+								and professional-grade tools.
 							</p>
 							<div className="flex flex-col sm:flex-row gap-4 justify-center">
 								<Link to="/signup">

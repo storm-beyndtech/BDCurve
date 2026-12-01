@@ -72,14 +72,6 @@ const milestones: JourneyMilestone[] = [
 		status: "completed",
 	},
 	{
-		year: "2024",
-		quarter: "Q4",
-		title: "AI & Innovation",
-		description:
-			"Real-time fraud detection with AI. Instant FX optimization. Expanding to emerging markets.",
-		status: "current",
-	},
-	{
 		year: "2025",
 		quarter: "Q1",
 		title: "Next Frontier",

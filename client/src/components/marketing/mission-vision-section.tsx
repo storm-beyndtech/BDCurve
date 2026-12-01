@@ -58,7 +58,7 @@ const visionItems: MissionVisionItem[] = [
 		icon: Rocket,
 		title: "Innovation in Trading",
 		description:
-			"The foundation for the next generation of investing. AI-powered insights, advanced tools, and seamless execution for smarter investing.",
+			"The foundation for the next generation of investing. Advanced tools and seamless execution for smarter investing.",
 	},
 	{
 		icon: Eye,
