@@ -13,6 +13,8 @@ interface RegisterResponse {
 
 interface VerificationCodeResponse {
 	message: string;
+	/** false when the server could not send the email; registration can continue (verify later). */
+	emailSent?: boolean;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -24,8 +26,14 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 		},
 	});
 	if (!res.ok) {
-		const msg = await res.text();
-		throw new Error(msg || res.statusText);
+		const raw = await res.text();
+		let msg = raw;
+		try {
+			msg = JSON.parse(raw)?.message || raw;
+		} catch {
+			/* plain text */
+		}
+		throw Object.assign(new Error(msg || res.statusText), { status: res.status });
 	}
 	return res.json();
 }

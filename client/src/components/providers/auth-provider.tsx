@@ -1,4 +1,4 @@
-﻿import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { User } from "@/lib/banking/types";
 import { authApi } from "@/lib/auth/api";
@@ -60,12 +60,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (name: string, email: string, countryCode = "US", password = "ChangeMe123!") => {
-    // Step 1: Request verification code
-    await authApi.requestRegistrationCode(email);
+    // Step 1: Request verification code. Email is optional: if it can't be sent (server says emailSent:false,
+    // or an older server answers 503), continue and let the user verify later. Other errors (e.g. 409) still stop.
+    let emailSent = true;
+    try {
+      const res = await authApi.requestRegistrationCode(email);
+      if (res?.emailSent === false) emailSent = false;
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      if (status === 503 || status === 502 || status === 504) emailSent = false;
+      else throw error;
+    }
 
     // Step 2: Navigate to verification page with ALL registration data
     navigate("/verify-email", {
-      state: { email, password, name, countryCode },
+      state: { email, password, name, countryCode, emailSent },
     });
 
     // Return a placeholder - actual registration happens on verify page

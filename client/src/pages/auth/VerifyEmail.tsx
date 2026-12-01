@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { BackgroundGrid } from "@/components/marketing/visuals";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ArrowRight, Mail, Shield, ArrowLeft } from "lucide-react";
+import { ArrowRight, Mail, Shield, ArrowLeft, Info } from "lucide-react";
 import { authApi } from "@/lib/auth/api";
 import { useAuth } from "@/components/providers/auth-provider";
 
@@ -17,7 +17,10 @@ export default function VerifyEmailPage() {
 	const location = useLocation();
 	const { login } = useAuth();
 	const [code, setCode] = useState("");
-	const [error, setError] = useState<string | null>("Verification code sent. Check your email (and spam folder).");
+	const initialSent = (location.state as { emailSent?: boolean } | null)?.emailSent !== false;
+	const [emailSent, setEmailSent] = useState(initialSent);
+	const [error, setError] = useState<string | null>(initialSent ? "Verification code sent. Check your email (and spam folder)." : null);
+	const [skipping, setSkipping] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [resending, setResending] = useState(false);
 
@@ -60,13 +63,37 @@ export default function VerifyEmailPage() {
 		}
 	};
 
+	/** Create the account without a code; the email can be verified later from the dashboard. */
+	const handleVerifyLater = async () => {
+		setSkipping(true);
+		setError(null);
+		try {
+			const res = await authApi.register({ email, password, name, countryCode });
+			localStorage.setItem("token", res.token);
+			await login(email, password);
+		} catch (err) {
+			setError((err as Error).message || "Could not create your account. Please try again.");
+		} finally {
+			setSkipping(false);
+		}
+	};
+
 	const handleResendCode = async () => {
 		setResending(true);
 		setError(null);
 		try {
-			await authApi.requestRegistrationCode(email);
+			const res = await authApi.requestRegistrationCode(email);
+			if (res?.emailSent === false) {
+				setEmailSent(false);
+				return;
+			}
+			setEmailSent(true);
 			setError("A new verification code has been sent to your email. Check your spam folder if you don't see it.");
 		} catch (err) {
+			if ([502, 503, 504].includes((err as { status?: number }).status || 0)) {
+				setEmailSent(false);
+				return;
+			}
 			setError((err as Error).message || "Failed to resend code. Please try again.");
 		} finally {
 			setResending(false);
@@ -118,12 +145,20 @@ export default function VerifyEmailPage() {
 							Check your email
 						</h1>
 						<p className="text-lg text-muted-foreground">
-							We've sent a verification code to
+							{emailSent ? "We've sent a verification code to" : "Your account email"}
 						</p>
 						<p className="text-lg font-medium text-foreground mt-1">{email}</p>
 					</div>
 
 					{/* Form Card */}
+					{!emailSent && (
+						<Alert className="mb-4">
+							<AlertDescription className="flex items-start gap-2">
+								<Info aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+								<span>We couldn't send the verification email right now. You can create your account now and verify your email later from your dashboard. Nothing else is blocked.</span>
+							</AlertDescription>
+						</Alert>
+					)}
 					<Card variant="glass" padding="lg" className="shadow-depth-lg">
 						<form onSubmit={handleSubmit} className="space-y-5">
 							{/* Code Field */}
@@ -136,13 +171,13 @@ export default function VerifyEmailPage() {
 									<Input
 										id="code"
 										type="text"
-										required
+										required={emailSent}
 										value={code}
 										onChange={(e) => setCode(e.target.value.toUpperCase())}
 										placeholder="Enter code"
 										className="pl-10 text-center text-lg tracking-widest font-mono"
 										maxLength={10}
-										autoFocus
+										autoFocus={emailSent}
 									/>
 								</div>
 								<p className="text-xs text-muted-foreground text-center">
@@ -185,6 +220,18 @@ export default function VerifyEmailPage() {
 								<span className="bg-card px-2 text-muted-foreground">Didn't receive it?</span>
 							</div>
 						</div>
+
+						{/* Verify later: email must never block sign-up */}
+						<Button
+							variant={emailSent ? "ghost" : "primary"}
+							size="lg"
+							className="mb-3 w-full"
+							type="button"
+							onClick={handleVerifyLater}
+							disabled={skipping || loading}
+						>
+							{skipping ? "Creating account..." : emailSent ? "Skip for now, verify later" : "Create account, verify email later"}
+						</Button>
 
 						{/* Resend Code */}
 						<Button
