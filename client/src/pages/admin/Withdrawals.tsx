@@ -427,7 +427,7 @@ export default function WithdrawalsApprovalPage() {
                         <p className="text-sm font-semibold">
                           {withdrawal.user?.name?.full || withdrawal.user?.name?.first || withdrawal.user?.email || "Unknown User"}
                         </p>
-                        <TxStatus type="withdrawal" status={withdrawal.status} reason={withdrawal.description} audience="admin" className="max-w-[220px]" />
+                        <TxStatus type="withdrawal" status={withdrawal.status} reason={withdrawal.description} email={(withdrawal as any).metadata?.email} audience="admin" className="max-w-[220px]" />
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">{withdrawal.user?.email || "No email"}</p>
                     </div>

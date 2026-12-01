@@ -380,7 +380,7 @@ export default function WithdrawalPage() {
                     </div>
                   </div>
                   <div className="text-right">
-                    <TxStatus type="withdrawal" status={withdrawal.status} reason={withdrawal.description} className="max-w-[200px] text-right" />
+                    <TxStatus type="withdrawal" status={withdrawal.status} reason={withdrawal.description} email={(withdrawal as any).metadata?.email} className="max-w-[200px] text-right" />
                     {withdrawal.status === "processing" && (
                       <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                         <Clock className="h-3 w-3" />

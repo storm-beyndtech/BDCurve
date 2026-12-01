@@ -352,7 +352,7 @@ export default function DepositsApprovalPage() {
                         <p className="text-sm font-semibold">
                           {deposit.user?.name?.full || deposit.user?.name?.first || deposit.user?.email || "Unknown User"}
                         </p>
-                        <TxStatus type="deposit" status={deposit.status} reason={deposit.description} audience="admin" className="max-w-[220px]" />
+                        <TxStatus type="deposit" status={deposit.status} reason={deposit.description} email={(deposit as any).metadata?.email} audience="admin" className="max-w-[220px]" />
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">{deposit.user?.email || "No email"}</p>
                     </div>

@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock, Loader2, XCircle, Ban } from "lucide-react";
+import { CheckCircle2, Clock, Loader2, XCircle, Ban, MailWarning } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +40,7 @@ export function TxStatusBadge({ type, status, audience = "user", className }: { 
 }
 
 /** Badge plus a one-line "what happens next" explanation (and rejection reason, if any). */
-export function TxStatus({ type, status, reason, audience = "user", className }: { type: Kind; status: string; reason?: string | null; audience?: "user" | "admin"; className?: string }) {
+export function TxStatus({ type, status, reason, audience = "user", className, email }: { type: Kind; status: string; reason?: string | null; audience?: "user" | "admin"; className?: string; email?: { status?: string } | null }) {
 	const info = txStatusInfo(type, status, audience);
 	const rejected = ["rejected", "failed"].includes(String(status).toLowerCase());
 	return (
@@ -48,6 +48,12 @@ export function TxStatus({ type, status, reason, audience = "user", className }:
 			<TxStatusBadge type={type} status={status} audience={audience} />
 			{info.next && <p className="break-words text-xs leading-4 text-muted-foreground">{info.next}</p>}
 			{rejected && reason && <p className="break-words text-xs leading-4 text-red-600">Reason: {reason}</p>}
+			{email?.status === "failed" && (
+				<p className="flex items-start gap-1 break-words text-xs leading-4 text-amber-600">
+					<MailWarning aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
+					<span>{audience === "admin" ? "Email to the user could not be sent; the status is still recorded." : "We couldn't email you about this update, but the status above is recorded."}</span>
+				</p>
+			)}
 		</div>
 	);
 }
