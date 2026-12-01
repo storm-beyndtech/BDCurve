@@ -80,7 +80,7 @@ export default function EtfsPage() {
                 Powerful ETF trading tools
               </h2>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-                Advanced screeners, AI-powered research, and portfolio analytics
+                Advanced screeners and portfolio analytics
                 to help you find and invest in the perfect ETFs.
               </p>
             </div>

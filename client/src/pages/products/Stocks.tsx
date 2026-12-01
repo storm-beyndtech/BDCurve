@@ -31,7 +31,7 @@ export default function StocksPage() {
         badgeIcon={TrendingUp}
         headline="Trade 9,000+ stocks"
         headlineHighlight="commission-free"
-        subheadline="Access thousands of US-listed stocks with zero commissions. Build your portfolio with fractional shares starting at just $1 and trade with confidence using AI-powered insights."
+        subheadline="Access thousands of US-listed stocks with zero commissions. Build your portfolio with fractional shares starting at just $1."
         primaryCTA={{
           label: "Start trading stocks",
           href: "/signup",
@@ -80,7 +80,7 @@ export default function StocksPage() {
                 Everything you need to trade stocks
               </h2>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-                Advanced trading tools, real-time data, and AI-powered insights
+                Advanced trading tools and real-time data
                 to help you make smarter investment decisions.
               </p>
             </div>
