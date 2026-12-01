@@ -1,4 +1,5 @@
 import { Outlet, Link, useNavigate, useLocation } from "react-router-dom";
+import { EmailVerifyBanner } from "@/components/auth/email-verify-banner";
 import { useEffect, useState } from "react";
 import { SidebarNav, SidebarAvatar, MobileSidebar } from "@/components/dashboard/sidebar-nav";
 import { ThemeToggle } from "@/components/ui/toggle-theme";
@@ -198,6 +199,7 @@ export default function DashboardLayout() {
 								<ThemeToggle />
 							</header>
 						)}
+						<EmailVerifyBanner />
 						<Outlet />
 					</main>
 				</div>

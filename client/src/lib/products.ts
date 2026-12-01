@@ -40,7 +40,6 @@ export const products: Record<string, Product> = {
       "Commission-free trading",
       "Fractional shares from $1",
       "Extended-hours trading",
-      "AI-powered stock insights",
       "Real-time market data",
     ],
     useCases: [
