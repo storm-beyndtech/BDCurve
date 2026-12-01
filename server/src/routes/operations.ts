@@ -5,7 +5,7 @@ import { DepositWallet } from "../models/DepositWallet.js";
 import { inferLegacyWallet, isKnownCoin, migrateLegacyCoinAddresses, parseDepositWallet } from "../services/depositWallets.js";
 import { User } from "../models/User.js";
 import { Transaction } from "../models/Transaction.js";
-import { adminNotifyEmails, mailConfigured, mailProvider, sendMail } from "../services/mailer.js";
+import { adminNotifyEmails, mailConfigured, mailProvider, mailProviders, mailStatus, sendMail } from "../services/mailer.js";
 import { layout, SUPPORT_PHONE } from "../services/emailTemplates.js";
 import { env } from "../config/env.js";
 import { getMinTradeAmount, setMinTradeAmount } from "../services/settings.js";
@@ -114,15 +114,16 @@ adminRouter.put("/settings", async (req, res) => {
 });
 adminRouter.get("/email/status", async (_req, res) => {
   const lastFailure = await EmailLog.findOne({ status: "failed" }).sort({ createdAt: -1 }).select("subject error createdAt").lean();
-  res.json({ configured: mailConfigured, provider: mailProvider, from: env.MAIL_FROM || env.SMTP_FROM, adminRecipients: adminNotifyEmails().length, lastFailure });
+  const status = mailStatus();
+  res.json({ ...status, provider: status.lastUsed || mailProvider, from: env.MAIL_FROM || env.SMTP_FROM, adminRecipients: adminNotifyEmails().length, lastFailure });
 });
 /** Sends a test email ONLY to the requesting admin (or configured admin notify addresses). */
 adminRouter.post("/email/test", async (req, res) => {
   const to = req.user?.email || adminNotifyEmails()[0];
   if (!to) return res.status(400).json({ message: "No admin email to send to" });
   try {
-    const result = await sendMail(to, "Bounding Curve test email", layout({ title: "Email is working", intro: `This test was sent from the admin panel via ${mailProvider}. Transaction emails will be delivered the same way.`, footnote: `Support line shown to users: ${SUPPORT_PHONE}` }));
-    res.json({ ok: true, provider: mailProvider, to, messageId: result.messageId });
+    const result = await sendMail(to, "Bounding Curve test email", layout({ title: "Email is working", intro: `This test was sent from the admin panel via ${mailProviders.join(" with fallback to ") || "none"}. Transaction emails will be delivered the same way.`, footnote: `Support line shown to users: ${SUPPORT_PHONE}` }));
+    res.json({ ok: true, provider: result.provider || mailProvider, to, messageId: result.messageId });
   } catch (error) {
     res.status(502).json({ ok: false, provider: mailProvider, message: error instanceof Error ? error.message : "Send failed" });
   }
@@ -130,19 +131,33 @@ adminRouter.post("/email/test", async (req, res) => {
 adminRouter.get("/email-logs", async (req, res) => res.json({ logs: await EmailLog.find().sort({ createdAt: -1 }).limit(Math.min(100, Number(req.query.limit) || 50)) }));
 adminRouter.post("/send-email", async (req, res) => {
   const { to, subject, html, message } = req.body;
-  await sendMail(to, subject, html || layout({ title: String(subject || "Message from Bounding Curve"), body: `<p style="font-size:15px;line-height:22px;color:#334155;white-space:pre-line">${String(message || "").replace(/[&<>]/g, (c: string) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))}</p>` }));
+  try {
+    await sendMail(to, subject, html || layout({ title: String(subject || "Message from Bounding Curve"), body: `<p style="font-size:15px;line-height:22px;color:#334155;white-space:pre-line">${String(message || "").replace(/[&<>]/g, (c: string) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))}</p>` }));
+  } catch (error) {
+    return res.status(502).json({ ok: false, message: `Email could not be sent: ${error instanceof Error ? error.message : "send failed"}` });
+  }
   res.json({ message: "Email sent" });
 });
 adminRouter.post("/send-bulk-email", async (req, res) => {
   const recipients = Array.isArray(req.body.recipients) ? req.body.recipients : [];
-  await sendMail(recipients, req.body.subject, req.body.html || layout({ title: String(req.body.subject || "Message from Bounding Curve"), body: `<p style="font-size:15px;line-height:22px;color:#334155;white-space:pre-line">${String(req.body.message || "").replace(/[&<>]/g, (c: string) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))}</p>` }));
+  try {
+    await sendMail(recipients, req.body.subject, req.body.html || layout({ title: String(req.body.subject || "Message from Bounding Curve"), body: `<p style="font-size:15px;line-height:22px;color:#334155;white-space:pre-line">${String(req.body.message || "").replace(/[&<>]/g, (c: string) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]!))}</p>` }));
+  } catch (error) {
+    return res.status(502).json({ ok: false, message: `Email could not be sent: ${error instanceof Error ? error.message : "send failed"}` });
+  }
   res.json({ message: "Bulk email sent", count: recipients.length });
 });
 
 contactRouter.post("/", async (req, res) => {
   const { name, email, subject = "Website contact", message } = req.body;
   if (!name || !email || !message) return res.status(400).json({ message: "Name, email, and message are required" });
-  await sendMail("support@boundingcurve.com", subject, `<p><strong>From:</strong> ${name} (${email})</p><p>${message}</p>`);
+  try {
+    await sendMail("support@boundingcurve.com", subject, `<p><strong>From:</strong> ${name} (${email})</p><p>${message}</p>`);
+  } catch {
+    // Never lose a contact message because email is down: keep it in EmailLog for admins (Admin > Emails).
+    void EmailLog.create({ recipients: ["support@boundingcurve.com"], subject: `[Contact, undelivered] ${subject}`, status: "failed", error: `From ${String(name).slice(0, 100)} <${String(email).slice(0, 200)}>: ${String(message).slice(0, 4000)}` }).catch(() => undefined);
+    return res.status(202).json({ message: "Message received. Our team will get back to you." });
+  }
   res.status(201).json({ message: "Message sent" });
 });
 

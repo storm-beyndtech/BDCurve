@@ -21,12 +21,19 @@ async function issueCode(email: string, purpose: "registration" | "password-rese
   await Otp.create({ email, codeHash, purpose, expiresAt: new Date(Date.now() + 10 * 60_000) });
   const mail = codeEmail(code, purpose);
   try {
-    await sendMail(email, mail.subject, mail.html, mail.text);
-  } catch (error) {
-    // Surface a clear, non-500 error to the client; details are logged by the mailer.
-    throw Object.assign(new Error("We couldn't send the email right now. Please try again in a minute or contact support."), { status: 503 });
+    // Bounded wait so a hanging SMTP server can't stall the request; all providers are tried in order.
+    await Promise.race([
+      sendMail(email, mail.subject, mail.html, mail.text),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Email send timed out")), 25_000)),
+    ]);
+    return true;
+  } catch {
+    // Details are logged by the mailer. Callers decide whether this blocks (password reset) or not (registration).
+    return false;
   }
 }
+
+const mailUnavailable = () => Object.assign(new Error("We couldn't send the email right now. Please try again in a minute or contact support."), { status: 503 });
 
 async function consumeCode(email: string, code: string, purpose: "registration" | "password-reset") {
   const record = await Otp.findOne({ email: email.toLowerCase(), purpose, expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 });
@@ -40,15 +47,24 @@ router.post("/registration-code", async (req, res) => {
   if (!email) return res.status(400).json({ message: "Email is required" });
   if (isReservedAdminEmail(email)) return res.status(409).json({ message: "This email cannot be used to open a customer account" });
   if (await User.exists({ email })) return res.status(409).json({ message: "An account already exists for this email" });
-  await issueCode(email, "registration");
-  res.json({ message: "Verification code sent" });
+  // Email must never block sign-up: if delivery fails, the client continues and the user verifies later.
+  const emailSent = await issueCode(email, "registration");
+  res.json(emailSent
+    ? { message: "Verification code sent", emailSent: true }
+    : { message: "We couldn't send a verification email right now. You can create your account and verify your email later.", emailSent: false, verificationOptional: true });
 });
 
 router.post("/register", async (req, res) => {
   const { email, password, code, name, countryCode } = req.body;
-  if (!email || !password || !code) return res.status(400).json({ message: "Email, password, and verification code are required" });
+  if (!email || !password) return res.status(400).json({ message: "Email and password are required" });
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email))) return res.status(400).json({ message: "Enter a valid email address" });
   if (isReservedAdminEmail(String(email))) return res.status(409).json({ message: "This email cannot be used to open a customer account" });
-  if (!(await consumeCode(email, code, "registration"))) return res.status(400).json({ message: "Invalid or expired verification code" });
+  // Code is optional: a valid code verifies the email now; without one the account is created unverified (verify later).
+  let verified = false;
+  if (code) {
+    if (!(await consumeCode(email, String(code), "registration"))) return res.status(400).json({ message: "Invalid or expired verification code" });
+    verified = true;
+  }
   if (await User.exists({ email: String(email).toLowerCase() })) return res.status(409).json({ message: "Account already exists" });
   const fullName = typeof name === "string" ? name.trim() : "";
   const [firstName, ...rest] = fullName.split(/\s+/);
@@ -59,9 +75,30 @@ router.post("/register", async (req, res) => {
     lastName: rest.join(" "),
     name: { first: firstName, last: rest.join(" "), full: fullName },
     countryCode,
-    isVerified: true,
+    isVerified: verified,
   });
-  res.status(201).json({ token: signToken(user), user: user.toJSON() });
+  if (!verified) void issueCode(user.email, "registration"); // best effort: a fresh code for "verify later"
+  res.status(201).json({ token: signToken(user), user: user.toJSON(), emailVerified: verified });
+});
+
+/** Verify-later: resend a code to the signed-in user's email. Never 500s on mail failure. */
+router.post("/verify-email/resend", authenticate, async (req, res) => {
+  const user = await User.findById(req.user!._id).select("email isVerified");
+  if (!user) return res.status(404).json({ message: "User not found" });
+  if (user.isVerified) return res.json({ message: "Email already verified", emailVerified: true });
+  const emailSent = await issueCode(user.email, "registration");
+  res.status(emailSent ? 200 : 503).json({ emailSent, message: emailSent ? "Verification code sent" : "Email is temporarily unavailable. Please try again later." });
+});
+
+/** Verify-later: confirm the code for the signed-in user. */
+router.post("/verify-email/confirm", authenticate, async (req, res) => {
+  const user = await User.findById(req.user!._id);
+  if (!user) return res.status(404).json({ message: "User not found" });
+  if (user.isVerified) return res.json({ user: user.toJSON(), emailVerified: true });
+  if (!(await consumeCode(user.email, String(req.body.code || ""), "registration"))) return res.status(400).json({ message: "Invalid or expired verification code" });
+  user.isVerified = true;
+  await user.save();
+  res.json({ user: user.toJSON(), emailVerified: true });
 });
 
 router.post("/login", async (req, res) => {
@@ -76,7 +113,7 @@ router.post("/login", async (req, res) => {
 
 router.post("/reset-password-code", async (req, res) => {
   const email = String(req.body.email || "").trim().toLowerCase();
-  if (await User.exists({ email })) await issueCode(email, "password-reset");
+  if ((await User.exists({ email })) && !(await issueCode(email, "password-reset"))) throw mailUnavailable();
   res.json({ message: "If that account exists, a reset code was sent" });
 });
 
